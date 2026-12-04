@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ลงเวลาทำงาน</title>
+<meta name="theme-color" content="#14307F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ลงเวลา">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<script>try{ const t = localStorage.getItem('hr_theme'); if(t) document.documentElement.setAttribute('data-theme', t); }catch(e){}</script>
+</head>
+<body>
+  <div id="splash" class="splash"><div class="splash-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div></div>
+
+  <!-- ================= login ================= -->
+  <section id="loginView" class="login" hidden>
+    <div class="login-hero">
+      <div class="login-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+      <h1>ลงเวลาทำงาน</h1>
+      <p>มูลนิธิการศึกษาทางไกลผ่านดาวเทียม<br>ในพระบรมราชูปถัมภ์</p>
+    </div>
+    <form id="loginForm" class="login-card" autocomplete="off">
+      <label for="idCard">เลขบัตรประจำตัวประชาชน</label>
+      <input id="idCard" inputmode="numeric" maxlength="17" placeholder="x-xxxx-xxxxx-xx-x" autocomplete="username">
+      <div id="loginErr" class="form-err" hidden></div>
+      <button class="btn-primary btn-block" id="loginBtn" type="submit"><span>เข้าสู่ระบบ</span></button>
+      <p class="login-hint">ใช้เลขบัตรประชาชนเดียวกับระบบบริหารงานบุคคล · เข้าสู่ระบบครั้งเดียว ใช้ได้ 60 วัน</p>
+      <button type="button" class="link" id="toAdmin">สำหรับผู้ดูแลระบบ</button>
+    </form>
+    <form id="adminForm" class="login-card" hidden autocomplete="off">
+      <label for="adminPw">รหัสผ่านผู้ดูแลแอปลงเวลา</label>
+      <input id="adminPw" type="password" placeholder="รหัสผ่าน" autocomplete="current-password">
+      <div id="adminErr" class="form-err" hidden></div>
+      <button class="btn-primary btn-block" type="submit"><span>เข้าสู่ระบบผู้ดูแล</span></button>
+      <button type="button" class="link" id="toEmp">← กลับไปหน้าพนักงาน</button>
+    </form>
+    <details class="login-setup" id="setupBox">
+      <summary>ตั้งค่าการเชื่อมต่อ</summary>
+      <input id="gasUrlInput" placeholder="https://script.google.com/macros/s/…/exec">
+      <div class="row-2"><button type="button" class="btn-ghost" id="saveGasUrl">บันทึก URL</button><button type="button" class="btn-ghost" id="useDemo">ใช้โหมดทดลอง</button></div>
+      <small id="connInfo"></small>
+    </details>
+  </section>
+
+  <!-- ================= app shell ================= -->
+  <div id="shell" class="shell" hidden>
+    <main id="view" class="view"></main>
+    <nav class="tabbar" id="tabbar"></nav>
+  </div>
+
+  <div id="sheet" class="sheet" hidden><div class="sheet-backdrop" data-close-sheet></div><div class="sheet-panel" role="dialog" aria-modal="true"><div class="sheet-grip"></div><div id="sheetBody"></div></div></div>
+  <div id="toast" class="toast"></div>
+
+  <!-- reused from the HR system: dates, holidays, vacation carry-over -->
+  <script src="app-shim.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/holidays.js"></script>
+  <script src="../js/leave-balance.js"></script>
+  <script src="demo-backend.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

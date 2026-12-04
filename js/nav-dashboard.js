@@ -7,6 +7,7 @@ const NAV_ADMIN = [
   {id:'leaves', label:'บันทึกวันลา', short:'วันลา', group:'งานประจำวัน'},
   {id:'loans', label:'เงินกู้', short:'เงินกู้', group:'งานประจำวัน'},
   {id:'welfare', label:'สวัสดิการ / ประกันสังคม', short:'สวัสดิการ', group:'งานประจำวัน'},
+  {id:'attendance', label:'แอปลงเวลาทำงาน', short:'ลงเวลา', group:'งานประจำวัน', href:'app/'},
   {id:'kpi', label:'ประเมินผล KPI', short:'KPI', group:'พัฒนาบุคลากร'},
   {id:'training', label:'ฝึกอบรม', short:'อบรม', group:'พัฒนาบุคลากร'},
   {id:'reports', label:'รายงาน / PDF', short:'รายงาน', group:'รายงานและระบบ'},
@@ -18,6 +19,7 @@ const NAV_SELF = [
   {id:'myleaves', label:'วันลาของฉัน', short:'วันลา', group:'คำขอของฉัน'},
   {id:'myloans', label:'เงินกู้ของฉัน', short:'เงินกู้', group:'คำขอของฉัน'},
   {id:'mywelfare', label:'สวัสดิการของฉัน', short:'สวัสดิการ', group:'คำขอของฉัน'},
+  {id:'attendance', label:'แอปลงเวลาทำงาน', short:'ลงเวลา', group:'คำขอของฉัน', href:'app/'},
   {id:'mykpi', label:'ผลประเมิน KPI', short:'KPI', group:'ผลงานและการพัฒนา'},
   {id:'mytraining', label:'ประวัติการอบรม', short:'อบรม', group:'ผลงานและการพัฒนา'}
 ];
