@@ -1,29 +1,29 @@
 /* Demo mode: the same actions as attendance/Code.gs, kept in this browser only.
    Lets HR try the app before the Apps Script is deployed. */
 const DemoBackend = (() => {
-  const KEY = 'att_demo_db_v2';
+  const KEY = 'att_demo_db_v3';
   const DEMO_ADMIN = 'demo1234';
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
   const STAFF = [
-    { id:'d1', code:'3005', idCard:'1111111111111', name:'นายสมชาย ใจดี', position:'นักวิเคราะห์นโยบายและแผน', department:'บริหารทั่วไป', hireDate:'2018-06-01', sickRight:60, vacationRight:10, personalRight:15, carryVacation:4 },
-    { id:'d2', code:'2007', idCard:'2222222222222', name:'นางสาวสุดา รักงาน', position:'นักทรัพยากรบุคคล', department:'บริหารทั่วไป', hireDate:'2017-12-01', sickRight:60, vacationRight:10, personalRight:15, carryVacation:6 },
-    { id:'d3', code:'3013', idCard:'3333333333333', name:'นายวิทยา สร้างสรรค์', position:'นักวิชาการคอมพิวเตอร์', department:'สารสนเทศ', hireDate:'2017-11-01', sickRight:60, vacationRight:10, personalRight:15 },
-    { id:'d4', code:'2021', idCard:'4444444444444', name:'นางมาลี ตั้งใจ', position:'นักวิชาการเงินและบัญชี', department:'บริหารทั่วไป', hireDate:'2012-06-05', sickRight:60, vacationRight:10, personalRight:15 },
-    { id:'d5', code:'4006', idCard:'5555555555555', name:'นางสาวณัฐ เรียนดี', position:'นักวิชาการศึกษา', department:'วิชาการ', hireDate:'2018-11-19', sickRight:60, vacationRight:10, personalRight:15 },
-    { id:'d6', code:'2032', idCard:'6666666666666', name:'นางสาวสงวน มั่นคง', position:'แม่บ้าน', department:'บริหารทั่วไป', hireDate:'2007-07-16', sickRight:60, vacationRight:10, personalRight:15 }
+    { id:'d1', code:'3005', idCard:'1111111111111', name:'นายสมชาย ใจดี', position:'นักวิเคราะห์นโยบายและแผน', department:'สำนักงานฯ', hireDate:'2018-06-01', sickRight:60, vacationRight:10, personalRight:15, carryVacation:4 },
+    { id:'d2', code:'2007', idCard:'2222222222222', name:'นางสาวสุดา รักงาน', position:'นักทรัพยากรบุคคล', department:'สำนักงานฯ', hireDate:'2017-12-01', sickRight:60, vacationRight:10, personalRight:15, carryVacation:6 },
+    { id:'d3', code:'3013', idCard:'3333333333333', name:'นายวิทยา สร้างสรรค์', position:'นักวิชาการคอมพิวเตอร์', department:'สำนักงานฯ', hireDate:'2017-11-01', sickRight:60, vacationRight:10, personalRight:15 },
+    { id:'d4', code:'2021', idCard:'4444444444444', name:'นางมาลี ตั้งใจ', position:'นักวิชาการเงินและบัญชี', department:'สำนักงานฯ', hireDate:'2012-06-05', sickRight:60, vacationRight:10, personalRight:15 },
+    { id:'d5', code:'4006', idCard:'5555555555555', name:'นางสาวณัฐ เรียนดี', position:'นักวิชาการศึกษา', department:'สถานีฯ', hireDate:'2018-11-19', sickRight:60, vacationRight:10, personalRight:15 },
+    { id:'d6', code:'2032', idCard:'6666666666666', name:'นางสาวสงวน มั่นคง', position:'แม่บ้าน', department:'สถานีฯ', hireDate:'2007-07-16', sickRight:60, vacationRight:10, personalRight:15 }
   ];
 
   function load(){
-    try{ const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if(d && d.v === 2) return d; }catch(e){}
+    try{ const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if(d && d.v === 3) return d; }catch(e){}
     return seed();
   }
   function save(d){ try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){} }
   function seed(){
     const start = new Date(); start.setDate(start.getDate() - 30);
-    const d = { v:2, config:{ officeName:'สำนักงานมูลนิธิ (ทดลอง)', lat:null, lng:null, radius:100, workStart:'08:30', lateCutoff:'09:00', workEnd:'16:30',
+    const d = { v:3, config:{ officeName:'สำนักงานมูลนิธิ (ทดลอง)', lat:null, lng:null, radius:100, workStart:'08:30', lateCutoff:'09:00', workEnd:'16:30',
       startDate: ymd(start), notifyEmail:'', remindEmployees:true, logoVer:'' }, att:[], leaves:[], tokens:{}, logo:'' };
     // a few weeks of history so every screen has something to show
     const today = new Date();
@@ -143,7 +143,7 @@ const DemoBackend = (() => {
         }
         case 'adminConfig': {
           auth(d, b.token, 'admin'); const c = b.config || {};
-          ['officeName','workStart','workEnd','lateCutoff','startDate','notifyEmail'].forEach(k => { if(c[k] !== undefined) d.config[k] = c[k]; });
+          ['officeName','workStart','workEnd','lateCutoff','startDate','activeDept','notifyEmail'].forEach(k => { if(c[k] !== undefined) d.config[k] = c[k]; });
           if(c.remindEmployees !== undefined) d.config.remindEmployees = !!c.remindEmployees;
           ['lat','lng','radius'].forEach(k => { if(c[k] !== undefined && c[k] !== '') d.config[k] = Number(c[k]); });
           return { config: pub(d.config) };

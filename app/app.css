@@ -344,9 +344,11 @@ button{ cursor:pointer; }
 [data-logo-slot].has-logo{ background:#fff !important; padding:6px; overflow:hidden; }
 [data-logo-slot].has-logo img{ width:100%; height:100%; object-fit:contain; display:block; }
 [data-logo-slot].has-logo svg{ display:none; }
-.splash-logo.has-logo{ width:180px; height:196px; border-radius:36px; padding:16px; box-shadow:0 30px 60px -24px rgba(0,0,0,.6); }
-.login-badge.has-logo{ width:150px; height:164px; border-radius:32px; padding:12px; }
-.brand-logo.lg.has-logo{ width:76px; height:84px; }
+/* full logo (with the foundation's name) shown large enough for the text to be read */
+.splash-logo.has-logo{ width:min(74vw, 300px); height:auto; aspect-ratio:.86; border-radius:40px; padding:22px; box-shadow:0 30px 60px -24px rgba(0,0,0,.6); }
+.login-badge.has-logo{ width:min(64vw, 250px); height:auto; aspect-ratio:.86; border-radius:34px; padding:18px; box-shadow:0 24px 50px -24px rgba(0,0,0,.55); }
+.brand-logo.lg.has-logo{ width:150px; height:auto; aspect-ratio:.86; border-radius:26px; padding:12px; box-shadow:0 10px 26px -14px rgba(30,58,138,.45); }
+.foot-brand{ flex-direction:column; text-align:center; }
 .brand-row{ display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:12px; position:relative; z-index:1; }
 .brand-row.light{ color:rgba(255,255,255,.82); }
 .brand-row > span:last-child{ min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -429,7 +431,17 @@ button.leave-row{ width:100%; border:none; background:none; text-align:left; col
 .kv-row small{ color:var(--ink-faint); font-size:13px; flex-shrink:0; } .kv-row b{ font-size:14px; text-align:right; font-weight:600; }
 .danger-text{ color:var(--red) !important; }
 
-.tools{ margin-top:12px; align-items:center; grid-template-columns:minmax(0,1fr) auto; }
+.tools{ margin-top:12px; align-items:center; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; }
+.tools .btn-ghost{ padding:0 14px; }
+.export-row{ margin-top:12px; grid-template-columns:minmax(0,1fr) auto; }
+.export-row .btn-ghost{ margin:0; }
+.sort-seg{ margin-top:12px; }
+.dept-bar{ display:flex; gap:6px; margin-top:12px; padding:4px; border-radius:16px; background:var(--paper); border:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+.dept{ flex:1 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px 12px; border:none; border-radius:12px; background:none; font-weight:700; font-size:14px; color:var(--ink-soft); white-space:nowrap; }
+.dept b{ font-size:12px; padding:0 7px; border-radius:99px; background:var(--paper-2); color:var(--ink-faint); }
+.dept.on{ background:var(--grad); color:#fff; box-shadow:0 8px 18px -10px #2563EB; }
+.dept.on b{ background:rgba(255,255,255,.22); color:#fff; }
+.fld select{ width:100%; min-height:48px; border-radius:12px; border:1.5px solid var(--line); background:var(--paper-2); padding:0 12px; font-size:15px; color:var(--ink); }
 .tools .search{ margin-top:0; }
 .tools .btn-ghost{ min-height:46px; margin:0; }
 .seg.mini3{ grid-template-columns:repeat(3,1fr); } .seg.mini3 .seg-opt span{ padding:7px 2px; font-size:12.5px; }
@@ -457,3 +469,5 @@ button.staff{ width:100%; border:none; background:none; text-align:left; color:v
 .logo-prev{ width:84px; height:84px; flex-shrink:0; border-radius:20px; border:1px dashed var(--line); display:grid; place-items:center; color:var(--ink-faint); background:#fff; overflow:hidden; }
 .logo-prev img{ width:100%; height:100%; object-fit:contain; padding:6px; }
 .file-btn{ position:relative; cursor:pointer; } .file-btn input{ position:absolute; inset:0; opacity:0; cursor:pointer; }
+
+@media (max-width:430px){ .dept{ padding:9px 8px; font-size:13px; gap:4px; } .dept svg{ display:none; } }

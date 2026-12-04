@@ -263,7 +263,7 @@ function monthStats(ym, recs, leaves, cfg){
     const ds = `${ym}-${pad2(d)}`; if(ds > today) break;
     const di = dayInfo(ds, recs.filter(r => r.date === ds), leaves, cfg);
     s.days.push(di);
-    if(['off','before','future'].includes(di.kind)) continue;
+    if(['off','before','future','pending'].includes(di.kind)) continue;   // today, not checked in yet, is not counted against anyone
     if(di.kind !== 'leave') s.workDays++;
     if(di.inT || di.outT){ s.present++; }
     if(di.flags.includes('late') || di.flags.includes('verylate')){ s.late++; s.lateMin += di.late; }
@@ -305,7 +305,7 @@ async function boot(){
   bindStatic();
   App.session = loadSession();
   paintLogos();
-  setTimeout(() => $('#splash').classList.add('hide'), 350);
+  setTimeout(() => $('#splash').classList.add('hide'), 800);
   if('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); App.installEvt = e; });
   loadHolidaysFromGoogle(false).then(ok => { if(ok) renderTab(); });
@@ -820,7 +820,7 @@ function viewMe(){
     <button class="menu-item" data-act="theme">${ic(dark ? 'sun' : 'moon', 20)}<div><b>${dark ? 'โหมดสว่าง' : 'โหมดมืด'}</b><small>สลับธีมของแอป</small></div></button>
     <button class="menu-item danger" data-act="logout">${ic('logout', 20)}<div><b>ออกจากระบบ</b><small>ต้องใช้เลขบัตรประชาชนเข้าสู่ระบบใหม่</small></div></button>
   </section>
-  <div class="foot-brand"><span class="brand-logo lg" data-logo-slot="full"></span><small>มูลนิธิการศึกษาทางไกลผ่านดาวเทียม<br>ในพระบรมราชูปถัมภ์</small></div>
+  <div class="foot-brand"><span class="brand-logo lg" data-logo-slot="full"></span></div>
   <p class="muted center small-note">ข้อมูลทั้งหมดซิงค์กับระบบบริหารงานบุคคล${isDemo() ? ' · โหมดทดลอง' : ''}</p>`;
 }
 
@@ -833,9 +833,31 @@ async function loadAdminDay(){
     App.admin.day = r; App.admin.date = r.date; App.session.config = r.config; if(App.tab === 'aToday') renderTab();
   }catch(e){ toast(e.message); }
 }
+/* ---- department filter (สำนักงานฯ / สถานีฯ …) ---- */
+const LS_DEPT = 'att_admin_dept';
+const deptOf = s => String((s && s.department) || '').trim() || 'ไม่ระบุกลุ่ม';
+function deptList(staff){
+  const m = {}; (staff || []).forEach(s => { const d = deptOf(s); m[d] = (m[d] || 0) + 1; });
+  return Object.keys(m).sort((a, b) => m[b] - m[a]).map(d => ({ name: d, n: m[d] }));
+}
+function currentDept(staff){
+  let d = App.admin.dept;
+  if(d == null){ try{ d = localStorage.getItem(LS_DEPT); }catch(e){} }
+  if(d == null) d = ((App.session && App.session.config) || {}).activeDept || 'all';
+  if(d !== 'all' && staff && !staff.some(s => deptOf(s) === d)) d = 'all';
+  return d;
+}
+function inDept(staff){ const d = currentDept(staff); return d === 'all' ? staff : staff.filter(s => deptOf(s) === d); }
+function deptLabel(staff){ const d = currentDept(staff); return d === 'all' ? 'ทุกกลุ่มงาน' : d; }
+function deptBar(staff){
+  const list = deptList(staff); if(list.length < 2) return '';
+  const cur = currentDept(staff);
+  return `<div class="dept-bar" role="tablist">${[{ name:'all', n: staff.length }].concat(list).map(d =>
+    `<button class="dept${d.name === cur ? ' on' : ''}" data-act="dept" data-d="${esc(d.name)}">${ic(d.name === 'all' ? 'me' : d.name.includes('สถานี') ? 'target' : 'home', 16)}${esc(d.name === 'all' ? 'ทั้งหมด' : d.name)} <b>${d.n}</b></button>`).join('')}</div>`;
+}
 function adminRows(data){
   const cfg = data.config || {};
-  return data.staff.map(s => {
+  return inDept(data.staff).map(s => {
     const recs = data.records.filter(r => String(r.employeeId) === String(s.id));
     return { s, recs, di: dayInfo(data.date, recs, data.leaves.filter(l => String(l.employeeId) === String(s.id)), cfg) };
   });
@@ -862,7 +884,7 @@ function viewAdminToday(){
   const f = DAY_GROUPS.find(x => x[0] === A.filter) || DAY_GROUPS[0], q = A.q.trim();
   const shown = rows.filter(r => f[2](r.di) && (!q || (r.s.name + r.s.code + r.s.department).includes(q)))
     .sort((a, b) => (a.di.inT || '99') < (b.di.inT || '99') ? -1 : 1);
-  return head + `
+  return head + deptBar(A.day.staff) + `
   <section class="card"><div class="stat-row six">
     <div class="stat s-blue"><b>${cnt(d => d.inT || d.outT)}<small>/${rows.length}</small></b><small>มาทำงาน</small></div>
     <div class="stat s-green"><b>${cnt(g('ok'))}</b><small>ตรงเวลา</small></div>
@@ -871,7 +893,7 @@ function viewAdminToday(){
     <div class="stat s-orange"><b>${cnt(g('early')) + cnt(g('forgot'))}</b><small>ออกก่อน/ลืมลงเวลา</small></div>
     <div class="stat s-violet"><b>${cnt(g('leave'))}</b><small>ลา</small></div>
   </div></section>
-  <div class="row-2 tools"><div class="search">${ic('search', 18)}<input id="aSearch" placeholder="ค้นหาชื่อ รหัส" value="${esc(A.q)}"></div><button class="btn-ghost" data-act="export-day">${ic('download', 18)} Excel</button></div>
+  <div class="row-2 tools"><div class="search">${ic('search', 18)}<input id="aSearch" placeholder="ค้นหาชื่อ รหัส" value="${esc(A.q)}"></div><button class="btn-ghost" data-act="pdf-day">${ic('download', 18)} PDF</button><button class="btn-ghost" data-act="export-day">Excel</button></div>
   <div class="chips">${DAY_GROUPS.map(x => `<button class="chip${x[0] === f[0] ? ' on' : ''}" data-act="afilter" data-f="${x[0]}">${x[1]} <b>${cnt(x[2])}</b></button>`).join('')}</div>
   <section class="card staff-list">${shown.map(({ s, di }) => `<button class="staff k-${di.kind}" data-act="staff-day" data-id="${esc(s.id)}">
       ${avatar(s, 40)}<span class="st-body"><b>${esc(s.name)}</b><small>${esc(di.label || '-')}${(di.notes.length || (di.inRec && di.inRec.note) || (di.outRec && di.outRec.note)) ? ` · ${ic('note', 11)} มีหมายเหตุ` : ''}</small></span>
@@ -888,7 +910,7 @@ async function loadAdminMonth(){
   }catch(e){ toast(e.message); }
 }
 function monthRows(D){
-  return D.staff.map(s => {
+  return inDept(D.staff).map(s => {
     const recs = D.records.filter(r => String(r.employeeId) === String(s.id)), lv = D.leaves.filter(l => String(l.employeeId) === String(s.id));
     return { s, recs, lv, st: monthStats(D.month, recs, lv, D.config || {}) };
   });
@@ -904,10 +926,10 @@ function viewAdminMonth(){
   const sort = App.admin.msort || 'name';
   const sorted = rows.slice().sort((a, b) => sort === 'late' ? b.st.late - a.st.late || b.st.lateMin - a.st.lateMin : sort === 'issue' ? (b.st.verylate + b.st.early + b.st.forgot + b.st.miss) - (a.st.verylate + a.st.early + a.st.forgot + a.st.miss) : 0);
   const b = (n, cls, t) => n ? `<span class="mb ${cls}" title="${t}">${t} ${n}</span>` : '';
-  return head + `
+  return head + deptBar(D.staff) + `
   <section class="card">${statGrid(tot)}</section>
-  <div class="row-2 tools"><div class="seg mini3">${[['name','ตามรายชื่อ'],['late','สายมากสุด'],['issue','ปัญหามากสุด']].map(([k, n]) => `<label class="seg-opt"><input type="radio" name="msort" value="${k}" ${k === sort ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
-    <button class="btn-ghost" data-act="export-month">${ic('download', 18)} Excel</button></div>
+  <div class="row-2 export-row"><button class="btn-primary" data-act="pdf-month">${ic('download', 18)} รายงาน PDF สำหรับผู้บริหาร</button><button class="btn-ghost" data-act="export-month">Excel</button></div>
+  <div class="seg mini3 sort-seg">${[['name','ตามรายชื่อ'],['late','สายมากสุด'],['issue','ปัญหามากสุด']].map(([k, n]) => `<label class="seg-opt"><input type="radio" name="msort" value="${k}" ${k === sort ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
   <section class="card month-cards">${sorted.map(({ s, st }) => `<button class="mc" data-act="staff-month" data-id="${esc(s.id)}">
       ${avatar(s, 38)}<span class="mc-body"><b>${esc(s.name)}</b>
       <span class="mc-badges"><span class="mb mb-blue">มา ${st.present}/${st.workDays}</span>${b(st.late, 'mb-amber', 'สาย')}${b(st.verylate, 'mb-red', 'เกินเวลา')}${b(st.early, 'mb-orange', 'ออกก่อน')}${b(st.forgot, 'mb-gray', 'ลืม')}${b(st.miss, 'mb-gray', 'ไม่ลงเวลา')}${b(st.leave, 'mb-violet', 'ลา')}</span>
@@ -933,7 +955,7 @@ function csvDownload(name, lines){
 const noteText = di => [di.inRec && di.inRec.note, di.outRec && di.outRec.note].concat(di.notes.map(n => (n.claimTime ? n.claimTime + ' ' : '') + n.note)).filter(Boolean).join(' | ');
 function exportDay(){
   const D = App.admin.day; if(!D) return;
-  const lines = [[`สรุปการลงเวลา ${thDate(D.date, { full:true })}`], ['รหัส','ชื่อ-นามสกุล','ตำแหน่ง','เข้างาน','ออกงาน','สาย (นาที)','ออกก่อน (นาที)','สถานะ','หมายเหตุ','ระยะห่างสูงสุด (ม.)']];
+  const lines = [[`สรุปการลงเวลา ${thDate(D.date, { full:true })} · ${deptLabel(D.staff)}`], ['รหัส','ชื่อ-นามสกุล','ตำแหน่ง','เข้างาน','ออกงาน','สาย (นาที)','ออกก่อน (นาที)','สถานะ','หมายเหตุ','ระยะห่างสูงสุด (ม.)']];
   adminRows(D).forEach(({ s, recs, di }) => lines.push([s.code, s.name, s.position, di.inT || di.inClaim, di.outT || di.outClaim, di.late || '', di.early || '', di.label, noteText(di),
     Math.max(0, ...recs.filter(r => r.distance !== '').map(r => +r.distance || 0))]));
   csvDownload(`ลงเวลา-${D.date}.csv`, lines);
@@ -941,12 +963,206 @@ function exportDay(){
 function exportMonth(){
   const D = App.admin.monthData; if(!D) return;
   const rows = monthRows(D);
-  const lines = [[`สรุปการลงเวลา ${thMonth(D.month)}`], ['รหัส','ชื่อ-นามสกุล','ตำแหน่ง','วันทำการ','วันมาทำงาน','มาสาย (ครั้ง)','สายรวม (นาที)','สายเกินเวลา (ครั้ง)','ออกก่อนเวลา (ครั้ง)','ลืมลงเวลา (ครั้ง)','ไม่ได้ลงเวลา (วัน)','วันลา']];
+  const lines = [[`สรุปการลงเวลา ${thMonth(D.month)} · ${deptLabel(D.staff)}`], ['รหัส','ชื่อ-นามสกุล','ตำแหน่ง','วันทำการ','วันมาทำงาน','มาสาย (ครั้ง)','สายรวม (นาที)','สายเกินเวลา (ครั้ง)','ออกก่อนเวลา (ครั้ง)','ลืมลงเวลา (ครั้ง)','ไม่ได้ลงเวลา (วัน)','วันลา']];
   rows.forEach(({ s, st }) => lines.push([s.code, s.name, s.position, st.workDays, st.present, st.late, st.lateMin, st.verylate, st.early, st.forgot, st.miss, st.leave]));
   lines.push([]); lines.push(['รายละเอียดรายวัน']); lines.push(['วันที่','รหัส','ชื่อ-นามสกุล','เข้างาน','ออกงาน','สาย (นาที)','ออกก่อน (นาที)','สถานะ','หมายเหตุ']);
   rows.forEach(({ s, st }) => st.days.filter(d => !['future','before','off'].includes(d.kind)).forEach(di =>
     lines.push([di.date, s.code, s.name, di.inT || di.inClaim, di.outT || di.outClaim, di.late || '', di.early || '', di.label, noteText(di)])));
   csvDownload(`ลงเวลา-${D.month}.csv`, lines);
+}
+
+/* ------------------------------------------------------------ ADMIN: executive PDF reports */
+const REPORT_CSS = `
+@page{ size:A4 portrait; margin:12mm 12mm 14mm; }
+@page landscape{ size:A4 landscape; margin:10mm 12mm 12mm; }
+*{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+html,body{ margin:0; background:#E9EEF6; }
+body{ font-family:'Sarabun',sans-serif; color:#0F172A; font-size:13px; line-height:1.45; }
+.toolbar{ position:sticky; top:0; z-index:5; display:flex; gap:8px; justify-content:center; align-items:center; padding:10px; background:#0B1B47; color:#fff; font-size:14px; }
+.toolbar button{ font:inherit; font-weight:700; border:none; border-radius:10px; padding:9px 18px; cursor:pointer; background:#fff; color:#0B1B47; }
+.toolbar button.pri{ background:linear-gradient(135deg,#1E3A8A,#2563EB 60%,#38BDF8); color:#fff; }
+.toolbar span{ opacity:.8; font-size:12.5px; }
+.sheet{ width:210mm; min-height:297mm; margin:14px auto; padding:12mm; background:#fff; box-shadow:0 10px 40px -20px rgba(0,0,0,.4); }
+.sheet.land{ width:297mm; min-height:210mm; page:landscape; }
+.rh{ display:flex; align-items:center; gap:14px; padding-bottom:10px; border-bottom:2.5px solid #1E3A8A; position:relative; }
+.rh img{ width:66px; height:76px; object-fit:contain; }
+.rh .t{ flex:1; }
+.rh .org{ font-size:13px; color:#475569; font-weight:600; }
+.rh h1{ margin:2px 0 2px; font-size:21px; color:#0B1B47; line-height:1.25; }
+.rh .sub{ font-size:14px; color:#1E3A8A; font-weight:600; }
+.rh .meta{ text-align:right; font-size:11.5px; color:#64748B; line-height:1.6; }
+.rh .meta b{ display:inline-block; padding:2px 10px; border-radius:99px; background:#E8F0FF; color:#1D4ED8; font-size:12px; }
+.rh::after{ content:""; position:absolute; left:0; bottom:-6px; width:120px; height:2.5px; background:#38BDF8; }
+h2{ margin:16px 0 8px; font-size:15px; color:#0B1B47; display:flex; align-items:center; gap:8px; }
+h2::before{ content:""; width:5px; height:16px; border-radius:3px; background:linear-gradient(#1E3A8A,#38BDF8); }
+.kpis{ display:grid; grid-template-columns:repeat(var(--n,6),1fr); gap:8px; margin-top:14px; }
+.kpi{ border:1px solid #E2E8F0; border-radius:12px; padding:9px 10px 8px; position:relative; overflow:hidden; }
+.kpi::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c,#2563EB); }
+.kpi small{ display:block; color:#64748B; font-size:11.5px; font-weight:600; }
+.kpi b{ display:block; font-size:24px; line-height:1.15; color:var(--c,#1E3A8A); }
+.kpi b i{ font-style:normal; font-size:13px; color:#94A3B8; font-weight:600; }
+.kpi em{ display:block; font-style:normal; font-size:11px; color:#94A3B8; }
+.dist{ display:flex; height:16px; border-radius:99px; overflow:hidden; background:#F1F5F9; margin-top:6px; }
+.dist span{ height:100%; }
+.legend{ display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:7px; font-size:11.5px; color:#475569; }
+.legend i{ display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:5px; vertical-align:0; }
+table{ width:100%; border-collapse:collapse; table-layout:fixed; }
+thead th{ background:#0B1B47; color:#fff; font-weight:600; font-size:11.5px; padding:6px 6px; text-align:left; }
+thead th:first-child{ border-radius:8px 0 0 0; } thead th:last-child{ border-radius:0 8px 0 0; }
+tbody td{ padding:5px 6px; border-bottom:1px solid #EDF1F7; font-size:12px; vertical-align:top; word-wrap:break-word; }
+tbody tr:nth-child(even) td{ background:#F8FAFD; }
+tbody tr{ break-inside:avoid; }
+td.c, th.c{ text-align:center; } td.r, th.r{ text-align:right; }
+td.mono{ font-variant-numeric:tabular-nums; font-weight:600; }
+.chip{ display:inline-block; padding:0 8px; border-radius:99px; font-size:11px; font-weight:700; white-space:nowrap; }
+.k-ok{ background:#DCFCE7; color:#047857; } .k-late{ background:#FEF3C7; color:#B45309; } .k-verylate,.k-miss{ background:#FEE2E2; color:#B91C1C; }
+.k-early{ background:#FFEDD5; color:#C2410C; } .k-noout,.k-noin{ background:#FEF3C7; color:#92400E; } .k-leave{ background:#EDE9FE; color:#6D28D9; }
+.k-off,.k-pending,.k-before{ background:#F1F5F9; color:#64748B; }
+.note{ color:#475569; font-size:11px; }
+.zero{ color:#CBD5E1; }
+.cols{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.box{ border:1px solid #E2E8F0; border-radius:12px; padding:8px 12px; }
+.box ol{ margin:0; padding-left:18px; } .box li{ padding:3px 0; font-size:12.5px; } .box li span{ float:right; font-weight:700; color:#B91C1C; }
+.box .empty{ color:#94A3B8; font-size:12px; padding:6px 0; }
+.chart{ display:flex; align-items:flex-end; gap:3px; height:110px; padding:6px 4px 0; border-bottom:1.5px solid #CBD5E1; }
+.chart .d{ flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; min-width:0; }
+.chart .bar{ width:72%; border-radius:4px 4px 0 0; background:#93C5FD; position:relative; }
+.chart .bar .lt{ position:absolute; left:0; right:0; bottom:0; background:#F59E0B; border-radius:0; }
+.chart .v{ font-size:9.5px; color:#475569; font-weight:700; }
+.xl{ display:flex; gap:3px; padding:3px 4px 0; } .xl span{ flex:1; text-align:center; font-size:9.5px; color:#64748B; min-width:0; }
+.rate{ display:flex; align-items:center; gap:6px; } .rate .rb{ flex:1; height:6px; border-radius:6px; background:#E2E8F0; overflow:hidden; } .rate .rb i{ display:block; height:100%; background:#22C55E; }
+.rate .rb i.mid{ background:#F59E0B; } .rate .rb i.low{ background:#EF4444; }
+.sign{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:18px; break-inside:avoid; }
+.sign div{ text-align:center; font-size:12.5px; color:#334155; }
+.sign .ln{ margin:26px auto 4px; width:80%; border-bottom:1px dotted #64748B; }
+.foot{ margin-top:16px; padding-top:8px; border-top:1px solid #E2E8F0; display:flex; justify-content:space-between; font-size:10.5px; color:#94A3B8; }
+@media print{ html,body{ background:#fff; } .toolbar{ display:none; } .sheet{ margin:0; padding:0; box-shadow:none; width:auto; min-height:0; } }
+@media screen and (max-width:820px){ .sheet{ width:auto; margin:8px; padding:14px; zoom:.55; } }
+`;
+const REPORT_COLORS = { ok:'#22C55E', late:'#F59E0B', verylate:'#EF4444', early:'#F97316', forgot:'#FBBF24', leave:'#8B5CF6', none:'#94A3B8' };
+function reportLogo(){ const l = cachedLogo(); return l && l.data ? l.data : new URL('logo.png', location.href).href; }
+function thNow(){ const d = new Date(); return `${thDate(ymdOf(d), { full:true })} เวลา ${pad2(d.getHours())}:${pad2(d.getMinutes())} น.`; }
+function reportHead(title, sub, staff){
+  return `<header class="rh"><img src="${reportLogo()}" alt="">
+    <div class="t"><div class="org">มูลนิธิการศึกษาทางไกลผ่านดาวเทียม ในพระบรมราชูปถัมภ์</div><h1>${esc(title)}</h1><div class="sub">${sub}</div></div>
+    <div class="meta"><b>${esc(deptLabel(staff))}</b><br>พิมพ์เมื่อ ${thNow()}<br>ระบบลงเวลาทำงาน (GPS)</div></header>`;
+}
+function reportSign(){
+  return `<div class="sign">${['ผู้จัดทำรายงาน','ผู้ตรวจสอบ','ผู้บังคับบัญชา'].map(t => `<div><div class="ln"></div>(...........................................)<br>${t}<br>วันที่ ....... / ....... / .......</div>`).join('')}</div>`;
+}
+const kpi = (label, val, c, sub) => `<div class="kpi" style="--c:${c}"><small>${label}</small><b>${val}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+const pct = (a, b) => b ? Math.round(a * 1000 / b) / 10 : 0;
+const chip = di => `<span class="chip k-${di.kind}">${esc(di.kind === 'before' ? '-' : di.label || (di.kind === 'off' ? 'วันหยุด' : '-'))}</span>`;
+function distBar(parts){
+  const total = parts.reduce((a, p) => a + p.n, 0) || 1;
+  return `<div class="dist">${parts.filter(p => p.n).map(p => `<span style="width:${p.n * 100 / total}%;background:${p.c}"></span>`).join('')}</div>
+    <div class="legend">${parts.map(p => `<span><i style="background:${p.c}"></i>${p.label} ${p.n} (${pct(p.n, total)}%)</span>`).join('')}</div>`;
+}
+
+function dayReportHtml(){
+  const D = App.admin.day, cfg = D.config || {}, rows = adminRows(D).sort((a, b) => String(a.s.code).localeCompare(String(b.s.code), 'th', { numeric:true }));
+  const n = f => rows.filter(r => f(r.di)).length;
+  const came = n(d => d.inT || d.outT), leave = n(d => d.kind === 'leave'), off = n(d => d.kind === 'off');
+  const ok = n(d => (d.inT || d.outT) && !d.flags.length), late = n(d => d.flags.includes('late')), very = n(d => d.flags.includes('verylate'));
+  const early = n(d => d.flags.includes('early')), forgot = n(d => d.flags.includes('noout') || d.flags.includes('noin')), none = n(d => d.kind === 'pending' || d.flags.includes('miss'));
+  const expected = rows.length - leave - off;
+  const watch = rows.filter(r => ['verylate','early','noout','noin','miss'].some(f => r.di.flags.includes(f)));
+  return `<div class="sheet">
+    ${reportHead('รายงานสรุปการลงเวลาปฏิบัติงานประจำวัน', thDate(D.date, { weekday:true, full:true }), D.staff)}
+    <div class="kpis" style="--n:6">
+      ${kpi('บุคลากรทั้งหมด', `${rows.length}<i> คน</i>`, '#1E3A8A')}
+      ${kpi('มาปฏิบัติงาน', `${came}<i> คน</i>`, '#2563EB', `${pct(came, expected)}% ของผู้ที่ต้องมา`)}
+      ${kpi('ตรงเวลา', ok, '#16A34A')}
+      ${kpi(`มาสาย (≤ ${esc(cfg.lateCutoff || '09:00')})`, late, '#D97706')}
+      ${kpi('สายเกินเวลา', very, '#DC2626')}
+      ${kpi('ลา', leave, '#7C3AED', none ? `ไม่ได้ลงเวลา ${none} คน` : '')}
+    </div>
+    <h2>สัดส่วนการลงเวลา</h2>
+    ${distBar([{ label:'ตรงเวลา', n: ok, c: REPORT_COLORS.ok }, { label:'สาย', n: late, c: REPORT_COLORS.late }, { label:'สายเกินเวลา', n: very, c: REPORT_COLORS.verylate },
+      { label:'ลา', n: leave, c: REPORT_COLORS.leave }, { label:'ไม่ได้ลงเวลา', n: none, c: REPORT_COLORS.none }])}
+    <div class="legend" style="margin-top:4px">เกณฑ์: เข้างาน ${esc(cfg.workStart || '08:30')} น. · สายได้ไม่เกิน ${esc(cfg.lateCutoff || '09:00')} น. · เลิกงาน ${esc(cfg.workEnd || '16:30')} น. · ออกก่อนเวลา ${early} คน · ลืมลงเวลา ${forgot} คน</div>
+    ${watch.length ? `<h2>รายการที่ควรติดตาม (${watch.length})</h2>
+    <table><colgroup><col style="width:5%"><col style="width:26%"><col style="width:10%"><col style="width:10%"><col style="width:22%"><col></colgroup>
+      <thead><tr><th class="c">#</th><th>ชื่อ-นามสกุล</th><th class="c">เข้า</th><th class="c">ออก</th><th>สถานะ</th><th>เหตุผลที่แจ้ง</th></tr></thead>
+      <tbody>${watch.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${esc(r.s.name)}</td><td class="c mono">${r.di.inT || (r.di.inClaim ? r.di.inClaim + '*' : '-')}</td><td class="c mono">${r.di.outT || (r.di.outClaim ? r.di.outClaim + '*' : '-')}</td><td>${chip(r.di)}</td><td class="note">${esc(noteText(r.di)) || '<span class="zero">ยังไม่แจ้งเหตุผล</span>'}</td></tr>`).join('')}</tbody></table>` : ''}
+    <h2>รายละเอียดรายบุคคล</h2>
+    <table><colgroup><col style="width:5%"><col style="width:8%"><col style="width:23%"><col style="width:19%"><col style="width:8%"><col style="width:8%"><col style="width:9%"><col></colgroup>
+      <thead><tr><th class="c">#</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ตำแหน่ง</th><th class="c">เข้า</th><th class="c">ออก</th><th class="c">ชม.ทำงาน</th><th>สถานะ / หมายเหตุ</th></tr></thead>
+      <tbody>${rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${esc(r.s.code || '-')}</td><td>${esc(r.s.name)}</td><td class="note">${esc(r.s.position || '')}</td>
+        <td class="c mono">${r.di.inT || (r.di.inClaim ? r.di.inClaim + '*' : '-')}</td><td class="c mono">${r.di.outT || (r.di.outClaim ? r.di.outClaim + '*' : '-')}</td>
+        <td class="c mono">${r.di.worked != null ? `${Math.floor(r.di.worked / 60)}:${pad2(r.di.worked % 60)}` : '-'}</td><td>${chip(r.di)}${noteText(r.di) ? `<div class="note">${esc(noteText(r.di))}</div>` : ''}</td></tr>`).join('')}</tbody></table>
+    <div class="legend" style="margin-top:6px">* เวลาที่พนักงานแจ้งภายหลัง (ลืมลงเวลา)</div>
+    ${reportSign()}
+    <div class="foot"><span>รายงานจากระบบลงเวลาทำงาน · ข้อมูล ณ ${thNow()}</span><span>${esc(deptLabel(D.staff))}</span></div>
+  </div>`;
+}
+
+function monthReportHtml(){
+  const D = App.admin.monthData, cfg = D.config || {};
+  const rows = monthRows(D).sort((a, b) => String(a.s.code).localeCompare(String(b.s.code), 'th', { numeric:true }));
+  const sum = k => rows.reduce((a, r) => a + r.st[k], 0);
+  const T = { present: sum('present'), workDays: sum('workDays'), late: sum('late'), lateMin: sum('lateMin'), verylate: sum('verylate'), early: sum('early'), forgot: sum('forgot'), miss: sum('miss'), leave: sum('leave') };
+  const rate = pct(T.present, T.workDays);
+  // daily trend (working days only)
+  const [y, m] = D.month.split('-').map(Number), last = new Date(y, m, 0).getDate(), today = ymdOf(new Date()), days = [];
+  for(let d = 1; d <= last; d++){
+    const ds = `${D.month}-${pad2(d)}`; if(ds > today) break;
+    const infos = rows.map(r => r.st.days.find(x => x.date === ds)).filter(Boolean);
+    if(!infos.length || infos.every(x => ['off','before','pending'].includes(x.kind))) continue;
+    if(ds === today && !infos.some(x => x.inT || x.outT)) continue;
+    days.push({ d, came: infos.filter(x => x.inT || x.outT).length, late: infos.filter(x => x.flags.includes('late') || x.flags.includes('verylate')).length });
+  }
+  const maxC = Math.max(1, ...days.map(x => x.came));
+  const issues = r => r.st.verylate + r.st.early + r.st.forgot + r.st.miss;
+  const topIssue = rows.filter(r => issues(r)).sort((a, b) => issues(b) - issues(a)).slice(0, 5);
+  const topLate = rows.filter(r => r.st.late).sort((a, b) => b.st.late - a.st.late || b.st.lateMin - a.st.lateMin).slice(0, 5);
+  const z = v => v ? v : '<span class="zero">0</span>';
+  return `<div class="sheet land">
+    ${reportHead('รายงานสรุปการลงเวลาปฏิบัติงานประจำเดือน', `ประจำเดือน${thMonth(D.month)}${D.month === today.slice(0, 7) ? ` (ข้อมูลถึงวันที่ ${thDate(today)})` : ''}`, D.staff)}
+    <div class="kpis" style="--n:8">
+      ${kpi('บุคลากร', `${rows.length}<i> คน</i>`, '#1E3A8A', `${days.length} วันทำการ`)}
+      ${kpi('อัตรามาปฏิบัติงาน', `${rate}<i>%</i>`, rate >= 95 ? '#16A34A' : rate >= 85 ? '#D97706' : '#DC2626', `${T.present} / ${T.workDays} คน-วัน`)}
+      ${kpi('มาสาย', `${T.late}<i> ครั้ง</i>`, '#D97706', T.lateMin ? `รวม ${lateText(T.lateMin)}` : '')}
+      ${kpi('สายเกินเวลา', `${T.verylate}<i> ครั้ง</i>`, '#DC2626', `หลัง ${esc(cfg.lateCutoff || '09:00')} น.`)}
+      ${kpi('ออกก่อนเวลา', `${T.early}<i> ครั้ง</i>`, '#EA580C')}
+      ${kpi('ลืมลงเวลา', `${T.forgot}<i> ครั้ง</i>`, '#CA8A04')}
+      ${kpi('ไม่ได้ลงเวลา', `${T.miss}<i> วัน</i>`, '#64748B')}
+      ${kpi('ลา', `${T.leave}<i> วัน</i>`, '#7C3AED')}
+    </div>
+    <div class="cols" style="grid-template-columns:1.35fr 1fr 1fr; margin-top:4px">
+      <div><h2>จำนวนผู้มาปฏิบัติงานรายวัน</h2>
+        <div class="chart">${days.map(x => `<div class="d"><span class="v">${x.came}</span><div class="bar" style="height:${x.came * 100 / maxC}%"><div class="lt" style="height:${x.came ? x.late * 100 / x.came : 0}%"></div></div></div>`).join('')}</div>
+        <div class="xl">${days.map(x => `<span>${x.d}</span>`).join('')}</div>
+        <div class="legend"><span><i style="background:#93C5FD"></i>มาปฏิบัติงาน</span><span><i style="background:#F59E0B"></i>ในจำนวนนี้มาสาย</span></div></div>
+      <div><h2>มาสายมากที่สุด</h2><div class="box">${topLate.length ? `<ol>${topLate.map(r => `<li>${esc(r.s.name)}<span>${r.st.late} ครั้ง</span></li>`).join('')}</ol>` : '<div class="empty">ไม่มีผู้มาสาย</div>'}</div></div>
+      <div><h2>ควรติดตาม</h2><div class="box">${topIssue.length ? `<ol>${topIssue.map(r => `<li>${esc(r.s.name)}<span>${issues(r)} รายการ</span></li>`).join('')}</ol>` : '<div class="empty">ไม่มีรายการที่ต้องติดตาม</div>'}</div><div class="legend">สายเกินเวลา + ออกก่อน + ลืมลงเวลา + ไม่ได้ลงเวลา</div></div>
+    </div>
+    <h2>สรุปรายบุคคล</h2>
+    <table><colgroup><col style="width:3%"><col style="width:5%"><col style="width:16%"><col style="width:14%"><col style="width:6%"><col style="width:6%"><col style="width:5%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:5%"><col style="width:6%"><col style="width:4.5%"><col></colgroup>
+      <thead><tr><th class="c">#</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ตำแหน่ง</th><th class="c">วันทำการ</th><th class="c">มาทำงาน</th><th class="c">สาย</th><th class="c">สายรวม</th><th class="c">เกินเวลา</th><th class="c">ออกก่อน</th><th class="c">ลืม</th><th class="c">ไม่ลงเวลา</th><th class="c">ลา</th><th>อัตรามาทำงาน</th></tr></thead>
+      <tbody>${rows.map((r, i) => { const rr = pct(r.st.present, r.st.workDays); return `<tr><td class="c">${i + 1}</td><td>${esc(r.s.code || '-')}</td><td>${esc(r.s.name)}</td><td class="note">${esc(r.s.position || '')}</td>
+        <td class="c">${r.st.workDays}</td><td class="c mono">${r.st.present}</td><td class="c">${z(r.st.late)}</td><td class="c note">${r.st.lateMin ? lateText(r.st.lateMin) : '<span class="zero">-</span>'}</td>
+        <td class="c">${z(r.st.verylate)}</td><td class="c">${z(r.st.early)}</td><td class="c">${z(r.st.forgot)}</td><td class="c">${z(r.st.miss)}</td>
+        <td class="c">${z(r.st.leave)}</td>
+        <td><div class="rate"><span class="rb"><i class="${rr >= 95 ? '' : rr >= 85 ? 'mid' : 'low'}" style="width:${Math.min(100, rr)}%"></i></span><b style="font-size:11.5px;min-width:38px;text-align:right">${rr}%</b></div></td></tr>`; }).join('')}</tbody></table>
+    <div class="legend" style="margin-top:6px">วันทำการไม่นับเสาร์-อาทิตย์ วันหยุดราชการ และวันลา · อัตรามา = วันมาทำงาน ÷ วันทำการ · เกณฑ์ เข้า ${esc(cfg.workStart || '08:30')} / สายได้ถึง ${esc(cfg.lateCutoff || '09:00')} / เลิก ${esc(cfg.workEnd || '16:30')} น.</div>
+    ${reportSign()}
+    <div class="foot"><span>รายงานจากระบบลงเวลาทำงาน · ข้อมูล ณ ${thNow()}</span><span>${esc(deptLabel(D.staff))}</span></div>
+  </div>`;
+}
+function openReport(kind){
+  const D = kind === 'day' ? App.admin.day : App.admin.monthData;
+  if(!D) return toast('ยังโหลดข้อมูลไม่เสร็จ');
+  const title = kind === 'day' ? `รายงานลงเวลา ${D.date}` : `รายงานลงเวลา ${D.month}`;
+  const html = `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)} · ${esc(deptLabel(D.staff))}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet"><style>${REPORT_CSS}</style></head><body>
+    <div class="toolbar"><button class="pri" onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button><button onclick="window.close()">ปิด</button><span>เลือกเครื่องพิมพ์ "บันทึกเป็น PDF" · ${kind === 'day' ? 'แนวตั้ง' : 'แนวนอน'} A4</span></div>
+    ${kind === 'day' ? dayReportHtml() : monthReportHtml()}
+    <script>(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function(){ setTimeout(function(){ if(!/iphone|ipad|android/i.test(navigator.userAgent)) window.print(); }, 400); });<\/script>
+    </body></html>`;
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  const w = window.open(url, '_blank');
+  if(!w) location.href = url;
 }
 
 /* ------------------------------------------------------------ ADMIN: settings */
@@ -973,6 +1189,7 @@ function viewAdminSettings(){
       <label class="fld"><span>เลิกงาน</span><input type="time" id="cf_end" value="${esc(c.workEnd || '16:30')}"></label></div>
     <p class="muted small-note">หลังเวลาเข้างาน = "สาย" · หลังเวลา "สายได้ไม่เกิน" = "สายเกินเวลา" ต้องใส่เหตุผล · ลงเวลาออกก่อนเวลาเลิกงานต้องใส่เหตุผล</p>
     <label class="fld"><span>วันที่เริ่มใช้แอป (ก่อนวันนี้ไม่นับว่า "ไม่ได้ลงเวลา")</span><input type="date" id="cf_since" value="${esc(c.startDate || '')}"></label>
+    <label class="fld"><span>กลุ่มงานที่ใช้แอปลงเวลา (ตัวกรองเริ่มต้นของรายงาน และส่งอีเมลเตือนเฉพาะกลุ่มนี้)</span><select id="cf_dept">${deptOptions(c.activeDept)}</select></label>
     <h2>${ic('bell', 18)} การแจ้งเตือนทางอีเมล</h2>
     <label class="fld"><span>อีเมลผู้ดูแลที่รับสรุปทุกวัน 17:30 (คั่นหลายอีเมลด้วย ,)</span><input type="email" id="cf_mail" value="${esc(c.notifyEmail || '')}" placeholder="hr@dltv.ac.th" multiple></label>
     <label class="switch"><input type="checkbox" id="cf_remind" ${c.remindEmployees !== false ? 'checked' : ''}><span></span>ส่งอีเมลเตือนพนักงานที่ลืมลงเวลา (ต้องมีคอลัมน์ email ในแท็บข้อมูลพนักงาน)</label>
@@ -989,6 +1206,12 @@ function viewAdminSettings(){
     <button class="menu-item" data-act="theme">${ic('moon', 20)}<div><b>สลับโหมดมืด/สว่าง</b></div></button>
     <button class="menu-item danger" data-act="logout">${ic('logout', 20)}<div><b>ออกจากระบบผู้ดูแล</b></div></button>
   </section>`;
+}
+function deptOptions(cur){
+  const staff = (App.admin.day && App.admin.day.staff) || (App.admin.monthData && App.admin.monthData.staff) || [];
+  const names = deptList(staff).map(d => d.name);
+  ['สำนักงานฯ','สถานีฯ'].concat(cur ? [cur] : []).forEach(n => { if(!names.includes(n)) names.push(n); });
+  return `<option value="">ทุกกลุ่มงาน</option>` + names.map(n => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
 }
 /* shrink the chosen logo to 256 px so it fits the Apps Script store and loads fast */
 function shrinkImage(file){
@@ -1103,6 +1326,9 @@ async function onClick(e){
   if(act === 'staff-month') return staffMonthSheet(el.dataset.id);
   if(act === 'export-month') return exportMonth();
   if(act === 'export-day') return exportDay();
+  if(act === 'pdf-day') return openReport('day');
+  if(act === 'pdf-month') return openReport('month');
+  if(act === 'dept'){ App.admin.dept = el.dataset.d; try{ localStorage.setItem(LS_DEPT, el.dataset.d); }catch(ex){} return renderTab(); }
   if(act === 'logo-remove') return confirmSheet('ลบโลโก้?', 'แอปจะกลับไปใช้โลโก้มาตรฐานของมูลนิธิ', 'ลบโลโก้', async () => {
     try{ const r = await api('adminLogo', { dataUrl: '' }); App.session.config = r.config; saveSession(App.session); localStorage.removeItem(LS_LOGO); renderTab(); }catch(ex){ toast(ex.message); }
   }, true);
@@ -1131,11 +1357,12 @@ document.addEventListener('submit', async e => {
     e.preventDefault();
     const conf = { officeName: $('#cf_name').value.trim(), lat: $('#cf_lat').value.trim(), lng: $('#cf_lng').value.trim(),
       radius: +$('#cf_radius').value, workStart: $('#cf_start').value, lateCutoff: $('#cf_cut').value, workEnd: $('#cf_end').value,
-      startDate: $('#cf_since').value, notifyEmail: $('#cf_mail').value.trim(), remindEmployees: $('#cf_remind').checked };
+      startDate: $('#cf_since').value, activeDept: $('#cf_dept').value, notifyEmail: $('#cf_mail').value.trim(), remindEmployees: $('#cf_remind').checked };
     if(conf.lat && (isNaN(+conf.lat) || Math.abs(+conf.lat) > 90)) return toast('ละติจูดไม่ถูกต้อง');
     if(conf.lng && (isNaN(+conf.lng) || Math.abs(+conf.lng) > 180)) return toast('ลองจิจูดไม่ถูกต้อง');
     if(mins(conf.lateCutoff) < mins(conf.workStart)) return toast('"สายได้ไม่เกิน" ต้องไม่ก่อนเวลาเข้างาน');
-    try{ const r = await api('adminConfig', { config: conf }); App.session.config = r.config; saveSession(App.session); App.admin.day = null; App.admin.monthData = null; toast('บันทึกการตั้งค่าแล้ว — มีผลกับทุกเครื่องทันที'); }
+    try{ const r = await api('adminConfig', { config: conf }); App.session.config = r.config; saveSession(App.session); App.admin.day = null; App.admin.monthData = null;
+      App.admin.dept = conf.activeDept || 'all'; try{ localStorage.setItem(LS_DEPT, App.admin.dept); }catch(ex){} toast('บันทึกการตั้งค่าแล้ว — มีผลกับทุกเครื่องทันที'); }
     catch(ex){ toast(ex.message); }
   }
   if(e.target.id === 'pwForm'){
