@@ -1,0 +1,17 @@
+{
+  "name": "ลงเวลาทำงาน · ระบบบริหารงานบุคคล",
+  "short_name": "ลงเวลา",
+  "description": "ลงเวลาเข้า-ออกงานด้วย GPS และยื่นใบลา ซิงค์กับระบบบริหารงานบุคคล",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14307F",
+  "theme_color": "#14307F",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
