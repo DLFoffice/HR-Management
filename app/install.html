@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ดาวน์โหลดแอปลงเวลา</title>
+<meta name="description" content="แอปลงเวลาทำงานและยื่นลา มูลนิธิการศึกษาทางไกลผ่านดาวเทียม ในพระบรมราชูปถัมภ์ — ใช้ได้ทั้ง iPhone และ Android">
+<meta name="theme-color" content="#14307F">
+<meta property="og:title" content="ดาวน์โหลดแอปลงเวลาทำงาน">
+<meta property="og:description" content="ลงเวลาเข้า-ออกงานด้วย GPS และยื่นใบลา · iPhone และ Android">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#F2F5FB; --paper:#fff; --ink:#0F172A; --soft:#475569; --faint:#94A3B8; --line:#E5EAF3; --accent:#2563EB; --accent-soft:#E8F0FF;
+    --hero:linear-gradient(150deg,#0B1B47 0%,#14307F 38%,#1F4FD1 72%,#2F8CF0 100%); --grad:linear-gradient(135deg,#1E3A8A 0%,#2563EB 55%,#38BDF8 120%); }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#0A1020; --paper:#121A2E; --ink:#E6ECF7; --soft:#A7B3C9; --faint:#6B7891; --line:#22304D; --accent:#60A5FA; --accent-soft:rgba(96,165,250,.14); } }
+  :root[data-theme="dark"]{ --bg:#0A1020; --paper:#121A2E; --ink:#E6ECF7; --soft:#A7B3C9; --faint:#6B7891; --line:#22304D; --accent:#60A5FA; --accent-soft:rgba(96,165,250,.14); }
+  *{ box-sizing:border-box; } html,body{ margin:0; background:var(--bg); color:var(--ink); }
+  body{ font-family:'Anuphan','Noto Sans Thai',system-ui,sans-serif; line-height:1.55; }
+  .hero{ background:var(--hero); color:#fff; padding:calc(env(safe-area-inset-top) + 34px) 20px 92px; text-align:center; border-radius:0 0 34px 34px; position:relative; overflow:hidden; }
+  .hero::after{ content:""; position:absolute; width:300px; height:300px; right:-110px; top:-120px; border-radius:50%; background:radial-gradient(circle, rgba(56,189,248,.35), transparent 65%); }
+  .badge{ width:92px; height:92px; margin:0 auto 16px; border-radius:26px; display:grid; place-items:center; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); box-shadow:0 20px 40px -18px rgba(0,0,0,.6); position:relative; z-index:1; overflow:hidden; }
+  .badge img{ width:100%; height:100%; object-fit:contain; } .badge.has-logo{ background:#fff; padding:8px; }
+  .badge svg{ width:46px; height:46px; }
+  h1{ margin:0; font-size:28px; position:relative; z-index:1; }
+  .hero p{ margin:6px auto 0; max-width:420px; opacity:.85; font-size:14.5px; position:relative; z-index:1; }
+  .platforms{ display:flex; gap:8px; justify-content:center; margin-top:14px; position:relative; z-index:1; }
+  .platforms span{ padding:5px 12px; border-radius:99px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.22); font-size:13px; font-weight:600; }
+  main{ max-width:560px; margin:-64px auto 0; padding:0 16px 40px; position:relative; z-index:2; }
+  .card{ background:var(--paper); border:1px solid var(--line); border-radius:22px; padding:20px; box-shadow:0 1px 2px rgba(15,23,42,.04), 0 14px 34px -18px rgba(30,58,138,.3); margin-bottom:14px; }
+  .open-btn{ display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:56px; border:none; border-radius:16px; background:var(--grad); color:#fff; font:inherit; font-size:17px; font-weight:700; text-decoration:none; box-shadow:0 14px 28px -14px #2563EB; }
+  .open-btn.alt{ background:var(--paper); color:var(--ink); border:1.5px solid var(--line); box-shadow:none; margin-top:10px; font-size:15.5px; min-height:50px; }
+  .link-box{ display:flex; gap:8px; margin-top:12px; }
+  .link-box input{ flex:1; min-width:0; height:46px; border-radius:12px; border:1px solid var(--line); background:var(--bg); color:var(--ink); padding:0 12px; font:inherit; font-size:13.5px; }
+  .link-box button{ height:46px; padding:0 16px; border-radius:12px; border:1px solid var(--line); background:var(--paper); color:var(--ink); font:inherit; font-weight:600; cursor:pointer; }
+  .qr-wrap{ display:flex; gap:18px; align-items:center; }
+  #qr{ width:148px; height:148px; flex-shrink:0; padding:10px; border-radius:16px; background:#fff; border:1px solid var(--line); display:grid; place-items:center; color:#94A3B8; font-size:12px; text-align:center; }
+  #qr img,#qr canvas{ width:128px !important; height:128px !important; }
+  .qr-wrap h2{ margin:0 0 4px; font-size:17px; } .qr-wrap p{ margin:0; color:var(--soft); font-size:14px; }
+  .tabs{ display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px; background:var(--bg); border-radius:14px; border:1px solid var(--line); margin-bottom:16px; }
+  .tabs button{ border:none; background:none; padding:10px; border-radius:11px; font:inherit; font-weight:700; color:var(--soft); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .tabs button.on{ background:var(--paper); color:var(--accent); box-shadow:0 2px 8px -2px rgba(15,23,42,.2); }
+  ol.steps{ list-style:none; margin:0; padding:0; counter-reset:s; }
+  ol.steps li{ counter-increment:s; display:grid; grid-template-columns:34px 1fr; gap:12px; padding:12px 0; align-items:start; }
+  ol.steps li + li{ border-top:1px solid var(--line); }
+  ol.steps li::before{ content:counter(s); width:34px; height:34px; border-radius:11px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; font-weight:700; }
+  ol.steps div > b{ display:block; } ol.steps small{ color:var(--soft); font-size:13.5px; }
+  .kbd{ display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:24px; padding:0 6px; border-radius:7px; border:1px solid var(--line); background:var(--bg); font-size:13px; vertical-align:-2px; }
+  .warn{ display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border-radius:14px; background:#FEF3C7; color:#92400E; font-size:14px; margin-bottom:14px; }
+  :root[data-theme="dark"] .warn{ background:rgba(251,191,36,.14); color:#FCD34D; }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .warn{ background:rgba(251,191,36,.14); color:#FCD34D; } }
+  .feat{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .feat div{ padding:12px; border-radius:14px; background:var(--bg); font-size:13.5px; color:var(--soft); }
+  .feat b{ display:block; color:var(--ink); font-size:14.5px; }
+  .foot{ text-align:center; color:var(--faint); font-size:12.5px; margin-top:18px; }
+  [hidden]{ display:none !important; }
+  @media (max-width:420px){ .qr-wrap{ flex-direction:column; text-align:center; } }
+</style>
+<script>try{ const t = localStorage.getItem('hr_theme'); if(t) document.documentElement.setAttribute('data-theme', t); }catch(e){}</script>
+</head>
+<body>
+  <header class="hero">
+    <div class="badge" id="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+    <h1>แอปลงเวลาทำงาน</h1>
+    <p>มูลนิธิการศึกษาทางไกลผ่านดาวเทียม ในพระบรมราชูปถัมภ์<br>ลงเวลาเข้า-ออกด้วย GPS · ยื่นใบลา · ดูประวัติของตัวเอง</p>
+    <div class="platforms"><span>iPhone / iPad</span><span>Android</span><span>ไม่ต้องลงจาก Store</span></div>
+  </header>
+
+  <main>
+    <div class="warn" id="inAppWarn" hidden>
+      <span>⚠️</span><span id="inAppText">คุณกำลังเปิดลิงก์ในแอป LINE/Facebook ซึ่งติดตั้งแอปและใช้ GPS ไม่ได้ — กดปุ่ม <b>⋯</b> มุมขวาบน แล้วเลือก <b>"เปิดในเบราว์เซอร์"</b> (iPhone เลือก Safari)</span>
+    </div>
+
+    <section class="card">
+      <a class="open-btn" id="openApp" href="./">เปิดแอปลงเวลา</a>
+      <button class="open-btn alt" id="installBtn" hidden>ติดตั้งลงหน้าจอหลัก</button>
+      <div class="link-box"><input id="appLink" readonly aria-label="ลิงก์แอป"><button id="copyBtn">คัดลอก</button></div>
+    </section>
+
+    <section class="card qr-wrap" id="qrCard">
+      <div id="qr">กำลังสร้าง QR…</div>
+      <div><h2>สแกนด้วยมือถือ</h2><p>เปิดกล้องมือถือแล้วสแกน QR นี้ หรือแชร์ลิงก์ด้านบนให้พนักงานทางอีเมล/LINE</p></div>
+    </section>
+
+    <section class="card">
+      <div class="tabs"><button data-os="ios">🍎 iPhone / iPad</button><button data-os="android">🤖 Android</button></div>
+      <ol class="steps" id="ios">
+        <li><div><b>เปิดลิงก์ด้วย Safari</b><small>ถ้าเปิดจาก LINE ให้กด <span class="kbd">⋯</span> → "เปิดใน Safari" ก่อน</small></div></li>
+        <li><div><b>กดปุ่มแชร์ <span class="kbd">⬆︎</span></b><small>อยู่ด้านล่าง (iPhone) หรือด้านบน (iPad) ของ Safari</small></div></li>
+        <li><div><b>เลือก "เพิ่มไปยังหน้าจอโฮม"</b><small>เลื่อนลงในเมนูแชร์ แล้วกด "เพิ่ม" มุมขวาบน</small></div></li>
+        <li><div><b>เปิดแอปจากไอคอน "ลงเวลา"</b><small>เข้าสู่ระบบด้วยเลขบัตรประชาชน แล้วกด <b>"อนุญาต"</b> เมื่อแอปขอใช้ตำแหน่ง</small></div></li>
+        <li><div><b>ถ้าหาตำแหน่งไม่ได้</b><small>ตั้งค่า → ความเป็นส่วนตัวและความปลอดภัย → บริการหาตำแหน่ง → เปิด และตั้ง "เว็บไซต์ Safari" เป็น "ขณะใช้งานแอป"</small></div></li>
+      </ol>
+      <ol class="steps" id="android" hidden>
+        <li><div><b>เปิดลิงก์ด้วย Chrome</b><small>ถ้าเปิดจาก LINE จะเด้งไปเปิดใน Chrome ให้เอง</small></div></li>
+        <li><div><b>กด "ติดตั้งลงหน้าจอหลัก"</b><small>ปุ่มด้านบนของหน้านี้ หรือเมนู <span class="kbd">⋮</span> → "ติดตั้งแอป" / "เพิ่มลงในหน้าจอหลัก"</small></div></li>
+        <li><div><b>เปิดแอปจากไอคอน "ลงเวลา"</b><small>เข้าสู่ระบบด้วยเลขบัตรประชาชน แล้วกด <b>"อนุญาต"</b> เมื่อแอปขอใช้ตำแหน่ง</small></div></li>
+        <li><div><b>ถ้าหาตำแหน่งไม่ได้</b><small>เปิด "ตำแหน่ง (Location)" จากแถบด้านบนของมือถือ และตั้งความแม่นยำสูง</small></div></li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <div class="feat">
+        <div><b>📍 ลงเวลาด้วย GPS</b>เฉพาะในรัศมีสำนักงาน</div>
+        <div><b>🗓️ ยื่นใบลา</b>ส่งถึงฝ่ายบุคคลทันที</div>
+        <div><b>⏱️ ดูประวัติ</b>เข้า-ออก สาย ลา รายเดือน</div>
+        <div><b>🔔 เตือนลืมลงเวลา</b>แจ้งเหตุผลย้อนหลังได้</div>
+      </div>
+    </section>
+    <p class="foot">ข้อมูลซิงค์กับระบบบริหารงานบุคคลของมูลนิธิ</p>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+  (function(){
+    const appUrl = new URL('./', location.href).href;
+    const shareUrl = new URL('install.html?openExternalBrowser=1', location.href).href;   // LINE opens this in the real browser
+    document.getElementById('appLink').value = shareUrl;
+    document.getElementById('openApp').href = appUrl;
+    // logo cached by the app (same site)
+    try{ const l = JSON.parse(localStorage.getItem('att_logo_v1') || 'null'); if(l && l.data){ const b = document.getElementById('badge'); b.innerHTML = '<img src="' + l.data + '" alt="โลโก้มูลนิธิ">'; b.classList.add('has-logo'); } }catch(e){}
+    // QR
+    try{
+      const box = document.getElementById('qr'); box.textContent = '';
+      new QRCode(box, { text: shareUrl, width: 256, height: 256, colorDark: '#0B1B47', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+    }catch(e){ document.getElementById('qr').textContent = 'สร้าง QR ไม่ได้ — ใช้ลิงก์ด้านบนแทน'; }
+    // copy
+    document.getElementById('copyBtn').addEventListener('click', async e => {
+      try{ await navigator.clipboard.writeText(shareUrl); }catch(x){ const i = document.getElementById('appLink'); i.select(); document.execCommand('copy'); }
+      e.target.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => e.target.textContent = 'คัดลอก', 1800);
+    });
+    // platform tabs
+    const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const show = os => { document.querySelectorAll('[data-os]').forEach(b => b.classList.toggle('on', b.dataset.os === os)); document.getElementById('ios').hidden = os !== 'ios'; document.getElementById('android').hidden = os !== 'android'; };
+    document.querySelectorAll('[data-os]').forEach(b => b.addEventListener('click', () => show(b.dataset.os)));
+    show(/android/i.test(ua) ? 'android' : 'ios');
+    // in-app browsers (LINE, Facebook, Messenger, Instagram) can't install or use GPS well
+    if(/Line\/|FBAN|FBAV|Instagram|Messenger/i.test(ua)){
+      document.getElementById('inAppWarn').hidden = false;
+      if(!ios && /Line\//i.test(ua) && !/openExternalBrowser/.test(location.search)) location.replace(shareUrl);
+    }
+    // Android/Chrome install prompt
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault(); const btn = document.getElementById('installBtn'); btn.hidden = false;
+      btn.onclick = async () => { e.prompt(); const r = await e.userChoice; if(r.outcome === 'accepted') btn.textContent = 'ติดตั้งแล้ว ✓'; };
+    });
+    if(window.matchMedia('(display-mode: standalone)').matches) location.replace(appUrl);
+  })();
+  </script>
+</body>
+</html>

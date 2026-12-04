@@ -1,7 +1,7 @@
 /* Demo mode: the same actions as attendance/Code.gs, kept in this browser only.
    Lets HR try the app before the Apps Script is deployed. */
 const DemoBackend = (() => {
-  const KEY = 'att_demo_db_v1';
+  const KEY = 'att_demo_db_v2';
   const DEMO_ADMIN = 'demo1234';
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -17,12 +17,14 @@ const DemoBackend = (() => {
   ];
 
   function load(){
-    try{ const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if(d && d.v === 1) return d; }catch(e){}
+    try{ const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if(d && d.v === 2) return d; }catch(e){}
     return seed();
   }
   function save(d){ try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){} }
   function seed(){
-    const d = { v:1, config:{ officeName:'สำนักงานมูลนิธิ (ทดลอง)', lat:null, lng:null, radius:100, workStart:'08:30', workEnd:'16:30' }, att:[], leaves:[], tokens:{} };
+    const start = new Date(); start.setDate(start.getDate() - 30);
+    const d = { v:2, config:{ officeName:'สำนักงานมูลนิธิ (ทดลอง)', lat:null, lng:null, radius:100, workStart:'08:30', lateCutoff:'09:00', workEnd:'16:30',
+      startDate: ymd(start), notifyEmail:'', remindEmployees:true, logoVer:'' }, att:[], leaves:[], tokens:{}, logo:'' };
     // a few weeks of history so every screen has something to show
     const today = new Date();
     for(let back = 24; back >= 1; back--){
@@ -30,12 +32,13 @@ const DemoBackend = (() => {
       if(day.getDay() === 0 || day.getDay() === 6) continue;
       STAFF.forEach((s, i) => {
         if((back + i) % 11 === 0) return; // absent / on leave
-        const lateMin = (back * 7 + i * 13) % 9 === 0 ? 5 + (back % 4) * 9 : 0;
+        const lateMin = (back * 7 + i * 13) % 9 === 0 ? 5 + (back % 4) * 9 : (back + i) % 13 === 0 ? 48 : 0;
         const inMin = 8 * 60 + (lateMin ? 30 + lateMin : 5 + ((back + i * 3) % 22));
-        const outMin = 16 * 60 + 30 + ((back * 5 + i) % 40);
+        const outMin = (back + i * 2) % 10 === 0 ? 15 * 60 + 40 : 16 * 60 + 30 + ((back * 5 + i) % 40);
         const t = m => `${pad(Math.floor(m/60))}:${pad(m%60)}`;
         d.att.push({ id:uid(), employeeId:s.id, employeeName:s.name, date:ymd(day), type:'in', time:t(inMin), distance:20 + (i*7+back)%50, late: lateMin ? inMin - 510 : 0 });
-        if((back + i) % 9 !== 0) d.att.push({ id:uid(), employeeId:s.id, employeeName:s.name, date:ymd(day), type:'out', time:t(outMin), distance:18 + (i*5+back)%60, late:0 });
+        if((back + i) % 9 !== 0) d.att.push({ id:uid(), employeeId:s.id, employeeName:s.name, date:ymd(day), type:'out', time:t(outMin), distance:18 + (i*5+back)%60, late:0,
+          note: outMin < 990 && (back % 2) ? 'ไปประชุมนอกสถานที่' : '' });
       });
     }
     const add = (s, type, from, to, days, reason, status) => d.leaves.push({ id:uid(), submitDate:ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 20)), employeeId:s.id, employeeName:s.name, leaveType:type, startDate:from, endDate:to, days, reason, approvalStatus:status });
@@ -90,8 +93,11 @@ const DemoBackend = (() => {
           const todayRecs = d.att.filter(r => r.employeeId === s.id && r.date === today);
           if(b.type === 'in' && todayRecs.some(r => r.type === 'in')) throw new Error('ลงเวลาเข้างานวันนี้ไปแล้ว');
           if(b.type === 'out' && !todayRecs.some(r => r.type === 'in') && !b.force) throw new Error('NO_CHECKIN');
+          const note = String(b.note || '').trim();
+          if(b.type === 'in' && mins(time) > mins(c.lateCutoff) && !note) throw new Error('NEED_NOTE:late');
+          if(b.type === 'out' && mins(time) < mins(c.workEnd) && !note) throw new Error('NEED_NOTE:early');
           const late = b.type === 'in' ? Math.max(0, mins(time) - mins(c.workStart)) : -Math.max(0, mins(c.workEnd) - mins(time));
-          const rec = { id:uid(), employeeId:s.id, employeeName:s.name, date:today, type:b.type, time, timestamp:now.toISOString(), lat:b.lat, lng:b.lng, accuracy:Math.round(b.accuracy||0), distance:dm, late };
+          const rec = { id:uid(), employeeId:s.id, employeeName:s.name, date:today, type:b.type, time, timestamp:now.toISOString(), lat:b.lat, lng:b.lng, accuracy:Math.round(b.accuracy||0), distance:dm, late, note };
           d.att.push(rec);
           return { record: rec, today: todayRecs.concat([rec]) };
         }
@@ -111,6 +117,14 @@ const DemoBackend = (() => {
           d.leaves = d.leaves.filter(x => x !== l);
           return { leaves: mine(d, s.id) };
         }
+        case 'explain': {
+          const s = auth(d, b.token, 'emp');
+          if(!b.note || String(b.note).trim().length < 3) throw new Error('กรุณาใส่เหตุผล');
+          const rec = { id:uid(), employeeId:s.id, employeeName:s.name, date:b.date, type:'note', time:'', timestamp:new Date().toISOString(), note:b.note, noteFor:b.noteFor, claimTime:b.claimTime || '' };
+          d.att.push(rec); return { record: rec };
+        }
+        case 'logo': return { logo: d.logo || '' };
+        case 'adminLogo': { auth(d, b.token, 'admin'); d.logo = b.dataUrl || ''; d.config.logoVer = d.logo ? String(Date.now()) : ''; return { config: pub(d.config) }; }
         case 'logout': delete d.tokens[b.token]; return { ok:true };
         case 'adminLogin': {
           if(b.password !== DEMO_ADMIN) throw new Error('รหัสผ่านผู้ดูแลไม่ถูกต้อง (โหมดทดลองใช้ demo1234)');
@@ -129,7 +143,8 @@ const DemoBackend = (() => {
         }
         case 'adminConfig': {
           auth(d, b.token, 'admin'); const c = b.config || {};
-          ['officeName','workStart','workEnd'].forEach(k => { if(c[k] !== undefined) d.config[k] = c[k]; });
+          ['officeName','workStart','workEnd','lateCutoff','startDate','notifyEmail'].forEach(k => { if(c[k] !== undefined) d.config[k] = c[k]; });
+          if(c.remindEmployees !== undefined) d.config.remindEmployees = !!c.remindEmployees;
           ['lat','lng','radius'].forEach(k => { if(c[k] !== undefined && c[k] !== '') d.config[k] = Number(c[k]); });
           return { config: pub(d.config) };
         }

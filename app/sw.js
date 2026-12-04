@@ -1,7 +1,7 @@
 /* App shell cache: the app opens instantly and even with weak signal.
    Data always comes live from Apps Script (never cached here). */
-const CACHE = 'att-shell-v1';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'app-shim.js', 'demo-backend.js', 'manifest.webmanifest',
+const CACHE = 'att-shell-v3';
+const SHELL = ['./', 'index.html', 'install.html', 'app.css', 'app.js', 'app-shim.js', 'demo-backend.js', 'manifest.webmanifest',
   'icons/icon-192.png', '../js/utils.js', '../js/holidays.js', '../js/leave-balance.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
