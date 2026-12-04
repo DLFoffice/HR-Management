@@ -287,9 +287,16 @@ async function syncLogo(cfg){
   if(!ver){ try{ localStorage.removeItem(LS_LOGO); }catch(e){} paintLogos(); return true; }
   try{ const r = await api('logo', { token: '' }); localStorage.setItem(LS_LOGO, JSON.stringify({ ver, data: r.logo })); paintLogos(); return true; }catch(e){ return false; }
 }
+/* the foundation logo ships with the app (logo.png = with name, emblem.png = emblem only); an admin upload overrides both */
 function paintLogos(){
-  const l = cachedLogo(), html = l && l.data ? `<img src="${l.data}" alt="โลโก้มูลนิธิ">` : null;
-  $$('[data-logo-slot]').forEach(el => { if(html){ el.innerHTML = html; el.classList.add('has-logo'); } });
+  const l = cachedLogo();
+  $$('[data-logo-slot]').forEach(el => {
+    const src = l && l.data ? l.data : (el.dataset.logoSlot === 'full' ? 'logo.png' : 'emblem.png');
+    if(el.dataset.logoSrc === src) return;
+    el.dataset.logoSrc = src;
+    el.innerHTML = `<img src="${src}" alt="โลโก้มูลนิธิการศึกษาทางไกลผ่านดาวเทียม">`;
+    el.classList.add('has-logo');
+  });
 }
 
 /* ------------------------------------------------------------ boot */
@@ -813,7 +820,7 @@ function viewMe(){
     <button class="menu-item" data-act="theme">${ic(dark ? 'sun' : 'moon', 20)}<div><b>${dark ? 'โหมดสว่าง' : 'โหมดมืด'}</b><small>สลับธีมของแอป</small></div></button>
     <button class="menu-item danger" data-act="logout">${ic('logout', 20)}<div><b>ออกจากระบบ</b><small>ต้องใช้เลขบัตรประชาชนเข้าสู่ระบบใหม่</small></div></button>
   </section>
-  <div class="foot-brand"><span class="brand-logo lg" data-logo-slot></span><small>มูลนิธิการศึกษาทางไกลผ่านดาวเทียม<br>ในพระบรมราชูปถัมภ์</small></div>
+  <div class="foot-brand"><span class="brand-logo lg" data-logo-slot="full"></span><small>มูลนิธิการศึกษาทางไกลผ่านดาวเทียม<br>ในพระบรมราชูปถัมภ์</small></div>
   <p class="muted center small-note">ข้อมูลทั้งหมดซิงค์กับระบบบริหารงานบุคคล${isDemo() ? ' · โหมดทดลอง' : ''}</p>`;
 }
 
@@ -948,10 +955,10 @@ function viewAdminSettings(){
   return `<header class="page-head admin-head">${brandRow()}<div><small>ผู้ดูแลระบบ</small><h1>ตั้งค่าการลงเวลา</h1></div></header>
   <section class="card form">
     <h2>${ic('image', 18)} โลโก้มูลนิธิ</h2>
-    <div class="logo-edit"><span class="logo-prev">${logo && logo.data ? `<img src="${logo.data}" alt="">` : ic('image', 28)}</span>
+    <div class="logo-edit"><span class="logo-prev"><img src="${logo && logo.data ? logo.data : 'logo.png'}" alt=""></span>
       <div><label class="btn-ghost sm file-btn">${ic('plus', 15)} เลือกไฟล์รูป<input type="file" id="logoFile" accept="image/*"></label>
       ${logo && logo.data ? `<button type="button" class="link danger" data-act="logo-remove">ลบโลโก้</button>` : ''}
-      <small class="muted">แนะนำ PNG พื้นใส สี่เหลี่ยมจัตุรัส · ระบบย่อให้อัตโนมัติ · แสดงในหน้าเข้าสู่ระบบและหัวแอปของทุกคน</small></div></div>
+      <small class="muted">ตอนนี้ใช้โลโก้มาตรฐานของมูลนิธิที่ติดมากับแอป · อัปโหลดใหม่เมื่ออยากเปลี่ยน (PNG พื้นใส) แอปทุกเครื่องจะเปลี่ยนตาม</small></div></div>
   </section>
   <form id="cfgForm" class="card form">
     <h2>${ic('pin', 18)} จุดลงเวลา (สำนักงาน)</h2>
@@ -1096,7 +1103,7 @@ async function onClick(e){
   if(act === 'staff-month') return staffMonthSheet(el.dataset.id);
   if(act === 'export-month') return exportMonth();
   if(act === 'export-day') return exportDay();
-  if(act === 'logo-remove') return confirmSheet('ลบโลโก้?', 'แอปจะกลับไปใช้ไอคอนนาฬิกาแทน', 'ลบโลโก้', async () => {
+  if(act === 'logo-remove') return confirmSheet('ลบโลโก้?', 'แอปจะกลับไปใช้โลโก้มาตรฐานของมูลนิธิ', 'ลบโลโก้', async () => {
     try{ const r = await api('adminLogo', { dataUrl: '' }); App.session.config = r.config; saveSession(App.session); localStorage.removeItem(LS_LOGO); renderTab(); }catch(ex){ toast(ex.message); }
   }, true);
   if(act === 'use-here'){
